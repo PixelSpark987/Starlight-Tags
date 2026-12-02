@@ -1,10 +1,10 @@
 // ==UserScript==
 // @name         Starlight Tags
-// @description  Groups tags into Watched, Spoiled, Filter Zero, Hidden, and Other sections on Philomena-based boorus.
+// @description  Groups tags into Watched, Filter Zero, Spoilered, Hidden, and category-based sections on Philomena-based boorus.
 // @author       PixelSpark987 - https://is.gd/PS987
 // @icon         https://www.is.gd/TantabusAISVG
-// @namespace    http://tampermonkey.net/
-// @version      2026-11-05_25
+// @namespace    https://is.gd/PS987GH
+// @version      2026-12-02_03
 // @homepage     https://github.com/PixelSpark987/Starlight-Tags
 // @downloadURL  https://raw.githubusercontent.com/PixelSpark987/Starlight-Tags/refs/heads/main/Starlight%20Tags.js
 // @updateURL    https://raw.githubusercontent.com/PixelSpark987/Starlight-Tags/refs/heads/main/Starlight%20Tags.js
@@ -28,7 +28,7 @@
 (function() {
     'use strict';
 
-    // Minimal CSS for section spacing and sub-header layout
+    // Minimal CSS for section spacing, sub-header layout, and pinned action bar
     const style = document.createElement('style');
     style.textContent = `
         .tm-tag-section {
@@ -40,21 +40,55 @@
         .tm-tag-group.block__content {
             padding: 8px 10px !important;
         }
+        .tm-pinned-tag-bar {
+            margin-bottom: 4px !important;
+        }
     `;
     document.head.appendChild(style);
 
-    // Standard Philomena tag category sort hierarchy
+    // Fallback category sort hierarchy for multi-category sections (like Watched or Other Tags)
     const categoryOrder = {
-        'rating': 1,
-        'origin': 2,
-        'character': 3,
-        'oc': 4,
+        'error': 1,
+        'rating': 2,
+        'origin': 3,
+        'character': 4,
         'species': 5,
-        'body-type': 6,
-        'content-fanmade': 7,
+        'oc': 6,
+        'body-type': 7,
         'content-official': 8,
-        'error': 9,
+        'content-fanmade': 9,
         '': 10 // Default / General tags
+    };
+
+    // Ordered section definitions matching your exact sequence
+    const SECTION_DEFS = [
+        { id: 'tm-watched-tags', title: '- Watched Tags' },
+        { id: 'tm-filter-zero-tags', title: '- Filter Zero Tags' },
+        { id: 'tm-spoilered-tags', title: '- Spoilered Tags' },
+        { id: 'tm-hidden-tags', title: '- Hidden Tags' },
+        { id: 'tm-error-tags', title: '- Error', category: 'error' },
+        { id: 'tm-rating-tags', title: '- Rating', category: 'rating' },
+        { id: 'tm-origin-tags', title: '- Origin', category: 'origin' },
+        { id: 'tm-character-tags', title: '- Character', category: 'character' },
+        { id: 'tm-species-tags', title: '- Species', category: 'species' },
+        { id: 'tm-oc-tags', title: '- OC', category: 'oc' },
+        { id: 'tm-body-type-tags', title: '- Body Type', category: 'body-type' },
+        { id: 'tm-content-official-tags', title: '- Content Official', category: 'content-official' },
+        { id: 'tm-content-fanmade-tags', title: '- Content Fanmade', category: 'content-fanmade' },
+        { id: 'tm-other-tags', title: '- Other Tags' }
+    ];
+
+    // Map Philomena data-tag-category values to section IDs
+    const CATEGORY_TO_SECTION_ID = {
+        'error': 'tm-error-tags',
+        'rating': 'tm-rating-tags',
+        'origin': 'tm-origin-tags',
+        'character': 'tm-character-tags',
+        'species': 'tm-species-tags',
+        'oc': 'tm-oc-tags',
+        'body-type': 'tm-body-type-tags',
+        'content-official': 'tm-content-official-tags',
+        'content-fanmade': 'tm-content-fanmade-tags'
     };
 
     function createSection(id, title) {
@@ -98,6 +132,26 @@
         });
     }
 
+    function findTagControlsBar(tagsauce) {
+        // Locate the native Tags / History button container via #edit-tags or existing pinned class
+        const editBtn = document.getElementById('edit-tags') || document.querySelector('.js-tag-sauce-toggle');
+        if (editBtn) {
+            const parentBlock = editBtn.closest('.block, .block__header');
+            if (parentBlock) {
+                parentBlock.classList.add('tm-pinned-tag-bar');
+                return parentBlock;
+            }
+        }
+
+        const fallbackHeader = tagsauce.querySelector('.block__header.flex, .block__header:not(.block__header--sub)');
+        if (fallbackHeader) {
+            fallbackHeader.classList.add('tm-pinned-tag-bar');
+            return fallbackHeader;
+        }
+
+        return null;
+    }
+
     function organizeTags() {
         const tagsauce = document.querySelector('.tagsauce') || document.querySelector('[id^="image_tags_and_source_"]')?.nextElementSibling;
         if (!tagsauce) return;
@@ -105,13 +159,7 @@
         const tags = Array.from(tagsauce.querySelectorAll('.tag.dropdown'));
         if (tags.length === 0) return;
 
-        // 1. Relocate native main header bar directly above tagsauce
-        const mainHeader = tagsauce.querySelector('.block__header.flex, .block__header:not(.block__header--sub)');
-        if (mainHeader && mainHeader.parentElement === tagsauce) {
-            tagsauce.before(mainHeader);
-        }
-
-        // 2. Remove native empty tag-list container if present inside tagsauce
+        // 1. Remove native empty tag-list container if present inside tagsauce
         const emptyNativeContent = tagsauce.querySelectorAll(':scope > .block__content');
         emptyNativeContent.forEach(container => {
             if (!container.classList.contains('tm-tag-group')) {
@@ -119,81 +167,85 @@
             }
         });
 
-        // 3. Ensure custom tag sections exist inside tagsauce
-        let watchedSection = document.getElementById('tm-watched-tags');
-        let spoiledSection = document.getElementById('tm-spoiled-tags');
-        let filterZeroSection = document.getElementById('tm-filter-zero-tags');
-        let hiddenSection = document.getElementById('tm-hidden-tags');
-        let unwatchedSection = document.getElementById('tm-unwatched-tags');
+        // 2. Ensure all custom tag sections exist inside tagsauce in the exact defined order
+        const sectionMap = {};
+        const groupMap = {};
 
-        if (!watchedSection) {
-            watchedSection = createSection('tm-watched-tags', '- Watched Tags');
-            spoiledSection = createSection('tm-spoiled-tags', '- Spoiled Tags');
-            filterZeroSection = createSection('tm-filter-zero-tags', '- Filter Zero Tags');
-            hiddenSection = createSection('tm-hidden-tags', '- Hidden Tags');
-            unwatchedSection = createSection('tm-unwatched-tags', '- Other Tags');
-
-            tagsauce.prepend(unwatchedSection);
-            tagsauce.prepend(hiddenSection);
-            tagsauce.prepend(filterZeroSection);
-            tagsauce.prepend(spoiledSection);
-            tagsauce.prepend(watchedSection);
+        // Prepend in reverse order so the first entry in SECTION_DEFS sits at the top
+        for (let i = SECTION_DEFS.length - 1; i >= 0; i--) {
+            const def = SECTION_DEFS[i];
+            let section = document.getElementById(def.id);
+            if (!section) {
+                section = createSection(def.id, def.title);
+                tagsauce.prepend(section);
+            }
+            sectionMap[def.id] = section;
+            groupMap[def.id] = section.querySelector('.tm-tag-group');
         }
 
-        const watchedGroup = watchedSection.querySelector('.tm-tag-group');
-        const spoiledGroup = spoiledSection.querySelector('.tm-tag-group');
-        const filterZeroGroup = filterZeroSection.querySelector('.tm-tag-group');
-        const hiddenGroup = hiddenSection.querySelector('.tm-tag-group');
-        const unwatchedGroup = unwatchedSection.querySelector('.tm-tag-group');
-
-        let movedAnyTag = false;
-
+        // 3. Route each tag into its priority section
         tags.forEach(tag => {
             const isWatched = tag.querySelector('.tag__state[title="Watched"]:not(.hidden)');
-            const isSpoiled = tag.querySelector('.tag__state[title="Spoilered"]:not(.hidden), .tag__state[title="Spoiled"]:not(.hidden)');
             const isFilterZero = tag.querySelector('.filter-zero-greyscale') !== null;
+            const isSpoiled = tag.querySelector('.tag__state[title="Spoilered"]:not(.hidden), .tag__state[title="Spoiled"]:not(.hidden)');
             const isHidden = tag.querySelector('.tag__state[title="Hidden"]:not(.hidden)');
+            const category = (tag.getAttribute('data-tag-category') || '').trim().toLowerCase();
 
-            let targetGroup = unwatchedGroup;
+            let targetSectionId = 'tm-other-tags';
+
             if (isWatched) {
-                targetGroup = watchedGroup;
-            } else if (isSpoiled) {
-                targetGroup = spoiledGroup;
+                targetSectionId = 'tm-watched-tags';
             } else if (isFilterZero) {
-                targetGroup = filterZeroGroup;
+                targetSectionId = 'tm-filter-zero-tags';
+            } else if (isSpoiled) {
+                targetSectionId = 'tm-spoilered-tags';
             } else if (isHidden) {
-                targetGroup = hiddenGroup;
+                targetSectionId = 'tm-hidden-tags';
+            } else if (CATEGORY_TO_SECTION_ID[category]) {
+                targetSectionId = CATEGORY_TO_SECTION_ID[category];
             }
+
+            const targetGroup = groupMap[targetSectionId];
 
             // Only move the DOM node if it isn't already inside the target group
-            if (tag.parentElement !== targetGroup) {
+            if (targetGroup && tag.parentElement !== targetGroup) {
                 targetGroup.appendChild(tag);
-                movedAnyTag = true;
             }
         });
 
-        // 4. Sort tag groups by category & alphabetical order if tags were moved or on initial build
-        [watchedGroup, spoiledGroup, filterZeroGroup, hiddenGroup, unwatchedGroup].forEach(sortTagGroup);
+        // 4. Sort every tag group internally, update header counts + visibility, and locate top-most active section
+        let topMostVisibleSection = null;
 
-        // 5. Update section headers with dynamic counts and handle visibility for empty sections
-        const sectionsConfig = [
-            { section: watchedSection, group: watchedGroup, baseTitle: '- Watched Tags' },
-            { section: spoiledSection, group: spoiledGroup, baseTitle: '- Spoiled Tags' },
-            { section: filterZeroSection, group: filterZeroGroup, baseTitle: '- Filter Zero Tags' },
-            { section: hiddenSection, group: hiddenGroup, baseTitle: '- Hidden Tags' },
-            { section: unwatchedSection, group: unwatchedGroup, baseTitle: '- Other Tags' }
-        ];
+        SECTION_DEFS.forEach(def => {
+            const section = sectionMap[def.id];
+            const group = groupMap[def.id];
+            if (!section || !group) return;
 
-        sectionsConfig.forEach(({ section, group, baseTitle }) => {
-            if (section && group) {
-                const count = group.children.length;
-                const header = section.querySelector('.block__header');
-                if (header) {
-                    header.textContent = `${baseTitle} - ${count}`;
+            sortTagGroup(group);
+
+            const count = group.children.length;
+            const header = section.querySelector('.block__header');
+            if (header) {
+                header.textContent = `${def.title} - ${count}`;
+            }
+
+            if (count > 0) {
+                section.style.display = '';
+                if (!topMostVisibleSection) {
+                    topMostVisibleSection = section;
                 }
-                section.style.display = count > 0 ? '' : 'none';
+            } else {
+                section.style.display = 'none';
             }
         });
+
+        // 5. Pin the Tags / History bar directly above the current top-most visible section
+        const tagControlsBar = findTagControlsBar(tagsauce);
+        if (tagControlsBar && topMostVisibleSection) {
+            if (topMostVisibleSection.previousElementSibling !== tagControlsBar) {
+                topMostVisibleSection.before(tagControlsBar);
+            }
+        }
     }
 
     // Run on initial page load
