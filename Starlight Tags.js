@@ -20,6 +20,8 @@
 // @match        *://twibooru.org/*
 // @match        *://*.twibooru.org/*
 // Other Sites
+// @match        *://brastforge.org/*
+// @match        *://*.beastforge.org/*
 // @match        *://furbooru.org/*
 // @match        *://*.furbooru.org/*
 // @grant        none
