@@ -1,13 +1,13 @@
 // ==UserScript==
-// @name         Starlight Tags
+// @name         Starlight Tags - testing
 // @description  Groups tags into Watched, Filter Zero, Spoilered, Hidden, and category-based sections on Philomena-based boorus.
 // @author       PixelSpark987 - https://is.gd/PS987
 // @icon         https://www.is.gd/TantabusAISVG
 // @namespace    https://is.gd/PS987GH
-// @version      2026-12-15_01
+// @version      2026-12-16_01
 // @homepage     https://github.com/PixelSpark987/Starlight-Tags
-// @downloadURL  https://raw.githubusercontent.com/PixelSpark987/Starlight-Tags/refs/heads/main/Starlight%20Tags.js
-// @updateURL    https://raw.githubusercontent.com/PixelSpark987/Starlight-Tags/refs/heads/main/Starlight%20Tags.js
+// @downloadURL  https://raw.githubusercontent.com/PixelSpark987/Starlight-Tags/refs/heads/main/Starlight-Tags.js
+// @updateURL    https://raw.githubusercontent.com/PixelSpark987/Starlight-Tags/refs/heads/main/Starlight-Tags.js
 // Main Sites
 // @match        *://derpibooru.org/*
 // @match        *://*.derpibooru.org/*
@@ -34,6 +34,35 @@
 (function() {
     'use strict';
 
+    // =========================================================================
+    // MASTER SECTION LIST
+    // Swap lines in any order to rearrange sections on-site and set priority.
+    // Supported formats:
+    //   'state:watched; - Watched Tags'
+    //   'state:filter-zero; - Filter Zero Tags'
+    //   'state:spoilered; - Spoilered Tags'
+    //   'state:hidden; - Hidden Tags'
+    //   'data-tag-category="rating"; - Rating'
+    // Any uncategorised/unmatched tags fall into '- Other Tags' at the end.
+    // =========================================================================
+    const SECTION_LIST = [
+        'data-tag-category="error"; - Error',
+        'state:watched; - Watched Tags',
+        'state:filter-zero; - Filter Zero Tags',
+        'state:spoilered; - Spoilered Tags',
+        'state:hidden; - Hidden Tags',
+        'data-tag-category="rating"; - Rating',
+        'data-tag-category="origin"; - Origin',
+        'data-tag-category="character"; - Character',
+        'data-tag-category="species"; - Species',
+        'data-tag-category="body-type"; - Body Type',
+        'data-tag-category="oc"; - OC',
+        'data-tag-category="content-official"; - Content Official',
+        'data-tag-category="content-fanmade"; - Content Fanmade',
+        'data-tag-category="toy"; - Toy',
+        'data-tag-category="fetish"; - Fetish',
+    ];
+
     // Minimal CSS for section spacing, sub-header layout, and pinned action bar
     const style = document.createElement('style');
     style.textContent = `
@@ -52,50 +81,118 @@
     `;
     document.head.appendChild(style);
 
-    // Fallback category sort hierarchy for multi-category sections (like Watched or Other Tags)
-    const categoryOrder = {
-        'error': 1,
-        'rating': 2,
-        'origin': 3,
-        'character': 4,
-        'species': 5,
-        'oc': 6,
-        'body-type': 7,
-        'content-official': 8,
-        'content-fanmade': 9,
-        '': 10 // Default / General tags
-    };
+    function slugify(value) {
+        const cleaned = value
+            .toLowerCase()
+            .replace(/[^a-z0-9]+/g, '-')
+            .replace(/^-+|-+$/g, '');
+        return cleaned || 'section';
+    }
 
-    // Ordered section definitions matching your exact sequence
-    const SECTION_DEFS = [
-        { id: 'tm-watched-tags', title: '- Watched Tags' },
-        { id: 'tm-filter-zero-tags', title: '- Filter Zero Tags' },
-        { id: 'tm-spoilered-tags', title: '- Spoilered Tags' },
-        { id: 'tm-hidden-tags', title: '- Hidden Tags' },
-        { id: 'tm-error-tags', title: '- Error', category: 'error' },
-        { id: 'tm-rating-tags', title: '- Rating', category: 'rating' },
-        { id: 'tm-origin-tags', title: '- Origin', category: 'origin' },
-        { id: 'tm-character-tags', title: '- Character', category: 'character' },
-        { id: 'tm-species-tags', title: '- Species', category: 'species' },
-        { id: 'tm-oc-tags', title: '- OC', category: 'oc' },
-        { id: 'tm-body-type-tags', title: '- Body Type', category: 'body-type' },
-        { id: 'tm-content-official-tags', title: '- Content Official', category: 'content-official' },
-        { id: 'tm-content-fanmade-tags', title: '- Content Fanmade', category: 'content-fanmade' },
-        { id: 'tm-other-tags', title: '- Other Tags' }
-    ];
+    function isFilterZeroTag(tag) {
+        if (!tag) return false;
+        if (tag.classList?.contains('filter-zero-greyscale')) return true;
+        if (tag.querySelector('.filter-zero-greyscale, [class*="filter-zero"]')) return true;
+        const classBlob = `${tag.className || ''} ${Array.from(tag.children).map(el => el.className || '').join(' ')}`;
+        return /filter[-_]?zero/i.test(classBlob);
+    }
 
-    // Map Philomena data-tag-category values to section IDs
-    const CATEGORY_TO_SECTION_ID = {
-        'error': 'tm-error-tags',
-        'rating': 'tm-rating-tags',
-        'origin': 'tm-origin-tags',
-        'character': 'tm-character-tags',
-        'species': 'tm-species-tags',
-        'oc': 'tm-oc-tags',
-        'body-type': 'tm-body-type-tags',
-        'content-official': 'tm-content-official-tags',
-        'content-fanmade': 'tm-content-fanmade-tags'
-    };
+    function matchesRule(tag, rule) {
+        if (rule.type === 'state') {
+            if (rule.state === 'watched') {
+                return tag.querySelector('.tag__state[title="Watched"]:not(.hidden)') !== null;
+            }
+            if (rule.state === 'filter-zero') {
+                return isFilterZeroTag(tag);
+            }
+            if (rule.state === 'spoilered') {
+                return tag.querySelector('.tag__state[title="Spoilered"]:not(.hidden), .tag__state[title="Spoiled"]:not(.hidden)') !== null;
+            }
+            if (rule.state === 'hidden') {
+                return tag.querySelector('.tag__state[title="Hidden"]:not(.hidden)') !== null;
+            }
+            return false;
+        }
+
+        if (rule.type === 'category') {
+            const category = (tag.getAttribute('data-tag-category') || '').trim().toLowerCase();
+            return category === rule.category;
+        }
+
+        return false;
+    }
+
+    function parseSectionList(rawList) {
+        const rules = [];
+        const categoryOrder = {};
+
+        rawList.forEach((entry, index) => {
+            if (typeof entry !== 'string') return;
+
+            const catMatch = entry.match(/data-tag-category\s*=\s*["']([^"']*)["']\s*;\s*(.+)$/i);
+            if (catMatch) {
+                const category = catMatch[1].trim().toLowerCase();
+                const title = catMatch[2].trim();
+                const id = `tm-cat-${slugify(category)}-${index}`;
+
+                rules.push({
+                    id,
+                    title,
+                    type: 'category',
+                    category,
+                    priority: index + 1
+                });
+
+                if (categoryOrder[category] === undefined) {
+                    categoryOrder[category] = index + 1;
+                }
+                return;
+            }
+
+            const stateMatch = entry.match(/^state\s*:\s*([a-z0-9_-]+)\s*;\s*(.+)$/i);
+            if (stateMatch) {
+                const state = stateMatch[1].trim().toLowerCase();
+                const title = stateMatch[2].trim();
+                const id = `tm-state-${slugify(state)}-${index}`;
+
+                rules.push({
+                    id,
+                    title,
+                    type: 'state',
+                    state,
+                    priority: index + 1
+                });
+            }
+        });
+
+        const fallbackPriority = rawList.length + 1;
+        categoryOrder[''] = fallbackPriority;
+
+        const otherDef = {
+            id: 'tm-other-tags',
+            title: '- Other Tags',
+            type: 'fallback',
+            priority: fallbackPriority
+        };
+
+        const sectionDefs = [...rules, otherDef];
+
+        return {
+            rules,
+            otherDef,
+            sectionDefs,
+            categoryOrder,
+            fallbackPriority
+        };
+    }
+
+    const {
+        rules: SECTION_RULES,
+        otherDef: OTHER_SECTION_DEF,
+        sectionDefs: SECTION_DEFS,
+        categoryOrder,
+        fallbackPriority
+    } = parseSectionList(SECTION_LIST);
 
     function createSection(id, title) {
         const section = document.createElement('div');
@@ -115,11 +212,11 @@
         if (tags.length <= 1) return;
 
         tags.sort((a, b) => {
-            const catA = a.getAttribute('data-tag-category') || '';
-            const catB = b.getAttribute('data-tag-category') || '';
+            const catA = (a.getAttribute('data-tag-category') || '').trim().toLowerCase();
+            const catB = (b.getAttribute('data-tag-category') || '').trim().toLowerCase();
 
-            const orderA = categoryOrder[catA] ?? 10;
-            const orderB = categoryOrder[catB] ?? 10;
+            const orderA = categoryOrder[catA] ?? fallbackPriority;
+            const orderB = categoryOrder[catB] ?? fallbackPriority;
 
             if (orderA !== orderB) {
                 return orderA - orderB;
@@ -158,6 +255,16 @@
         return null;
     }
 
+    function getTargetSectionId(tag) {
+        for (let i = 0; i < SECTION_RULES.length; i++) {
+            const rule = SECTION_RULES[i];
+            if (matchesRule(tag, rule)) {
+                return rule.id;
+            }
+        }
+        return OTHER_SECTION_DEF.id;
+    }
+
     function organizeTags() {
         const tagsauce = document.querySelector('.tagsauce') || document.querySelector('[id^="image_tags_and_source_"]')?.nextElementSibling;
         if (!tagsauce) return;
@@ -189,28 +296,9 @@
             groupMap[def.id] = section.querySelector('.tm-tag-group');
         }
 
-        // 3. Route each tag into its priority section
+        // 3. Route each tag into its matching section based on SECTION_LIST order
         tags.forEach(tag => {
-            const isWatched = tag.querySelector('.tag__state[title="Watched"]:not(.hidden)');
-            const isFilterZero = tag.querySelector('.filter-zero-greyscale') !== null;
-            const isSpoiled = tag.querySelector('.tag__state[title="Spoilered"]:not(.hidden), .tag__state[title="Spoiled"]:not(.hidden)');
-            const isHidden = tag.querySelector('.tag__state[title="Hidden"]:not(.hidden)');
-            const category = (tag.getAttribute('data-tag-category') || '').trim().toLowerCase();
-
-            let targetSectionId = 'tm-other-tags';
-
-            if (isWatched) {
-                targetSectionId = 'tm-watched-tags';
-            } else if (isFilterZero) {
-                targetSectionId = 'tm-filter-zero-tags';
-            } else if (isSpoiled) {
-                targetSectionId = 'tm-spoilered-tags';
-            } else if (isHidden) {
-                targetSectionId = 'tm-hidden-tags';
-            } else if (CATEGORY_TO_SECTION_ID[category]) {
-                targetSectionId = CATEGORY_TO_SECTION_ID[category];
-            }
-
+            const targetSectionId = getTargetSectionId(tag);
             const targetGroup = groupMap[targetSectionId];
 
             // Only move the DOM node if it isn't already inside the target group
@@ -219,7 +307,15 @@
             }
         });
 
-        // 4. Sort every tag group internally, update header counts + visibility, and locate top-most active section
+        // 4. Stray-tag verification pass to catch any tag still sitting outside its expected group
+        tags.forEach(tag => {
+            const expectedGroup = groupMap[getTargetSectionId(tag)];
+            if (expectedGroup && tag.parentElement !== expectedGroup) {
+                expectedGroup.appendChild(tag);
+            }
+        });
+
+        // 5. Sort every tag group internally, update header counts + visibility, and locate top-most active section
         let topMostVisibleSection = null;
 
         SECTION_DEFS.forEach(def => {
@@ -245,7 +341,7 @@
             }
         });
 
-        // 5. Pin the Tags / History bar directly above the current top-most visible section
+        // 6. Pin the Tags / History bar directly above the current top-most visible section
         const tagControlsBar = findTagControlsBar(tagsauce);
         if (tagControlsBar && topMostVisibleSection) {
             if (topMostVisibleSection.previousElementSibling !== tagControlsBar) {
@@ -290,4 +386,9 @@
         attributes: true,
         attributeFilter: ['class']
     });
+
+    // Periodic safety check every 2 seconds to catch late-applied Filter Zero styling or stray tags
+    setInterval(() => {
+        organizeTags();
+    }, 2000);
 })();
