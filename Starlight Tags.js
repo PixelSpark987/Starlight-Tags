@@ -4,13 +4,15 @@
 // @author       PixelSpark987 - https://is.gd/PS987
 // @icon         https://www.is.gd/TantabusAISVG
 // @namespace    https://is.gd/PS987GH
-// @version      2026-12-03_01
+// @version      2026-12-15_01
 // @homepage     https://github.com/PixelSpark987/Starlight-Tags
 // @downloadURL  https://raw.githubusercontent.com/PixelSpark987/Starlight-Tags/refs/heads/main/Starlight%20Tags.js
 // @updateURL    https://raw.githubusercontent.com/PixelSpark987/Starlight-Tags/refs/heads/main/Starlight%20Tags.js
 // Main Sites
 // @match        *://derpibooru.org/*
 // @match        *://*.derpibooru.org/*
+// @match        *://lyrabooru.org/*
+// @match        *://*.lyrabooru.org/*
 // @match        *://manebooru.art/*
 // @match        *://*.manebooru.art/*
 // @match        *://ponerpics.org/*
