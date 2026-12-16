@@ -1,10 +1,10 @@
 // ==UserScript==
-// @name         Starlight Tags - testing
+// @name         Starlight Tags
 // @description  Groups tags into Watched, Filter Zero, Spoilered, Hidden, and category-based sections on Philomena-based boorus.
 // @author       PixelSpark987 - https://is.gd/PS987
 // @icon         https://www.is.gd/TantabusAISVG
 // @namespace    https://is.gd/PS987GH
-// @version      2026-12-16_01
+// @version      2026-12-16_05
 // @homepage     https://github.com/PixelSpark987/Starlight-Tags
 // @downloadURL  https://raw.githubusercontent.com/PixelSpark987/Starlight-Tags/refs/heads/main/Starlight-Tags.js
 // @updateURL    https://raw.githubusercontent.com/PixelSpark987/Starlight-Tags/refs/heads/main/Starlight-Tags.js
