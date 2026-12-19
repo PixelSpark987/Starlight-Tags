@@ -4,7 +4,7 @@
 // @author       PixelSpark987 - https://is.gd/PS987
 // @icon         https://www.is.gd/TantabusAISVG
 // @namespace    https://is.gd/PS987GH
-// @version      2026-12-16_05
+// @version      2026-12-18_01
 // @homepage     https://github.com/PixelSpark987/Starlight-Tags
 // @downloadURL  https://raw.githubusercontent.com/PixelSpark987/Starlight-Tags/refs/heads/main/Starlight-Tags.js
 // @updateURL    https://raw.githubusercontent.com/PixelSpark987/Starlight-Tags/refs/heads/main/Starlight-Tags.js
@@ -28,6 +28,8 @@
 // @match        *://*.cutepa.ws/*
 // @match        *://furbooru.org/*
 // @match        *://*.furbooru.org/*
+// @match        *://mobius.social/*
+// @match        *://*.mobius.social/*
 // @grant        none
 // ==/UserScript==
 
