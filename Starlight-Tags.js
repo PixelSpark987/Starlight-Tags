@@ -4,7 +4,7 @@
 // @author       PixelSpark987 - https://is.gd/PS987
 // @icon         https://www.is.gd/TantabusAISVG
 // @namespace    https://is.gd/PS987GH
-// @version      2026-12-18_01
+// @version      2026-12-19_01
 // @homepage     https://github.com/PixelSpark987/Starlight-Tags
 // @downloadURL  https://raw.githubusercontent.com/PixelSpark987/Starlight-Tags/refs/heads/main/Starlight-Tags.js
 // @updateURL    https://raw.githubusercontent.com/PixelSpark987/Starlight-Tags/refs/heads/main/Starlight-Tags.js
@@ -60,6 +60,7 @@
         'data-tag-category="body-type"; - Body Type',
         'data-tag-category="oc"; - OC',
         'data-tag-category="content-official"; - Content Official',
+        'data-tag-category="spoiler"; - Content Official - Spoilers', // Happy birthday, Neuro!!!
         'data-tag-category="content-fanmade"; - Content Fanmade',
         'data-tag-category="toy"; - Toy',
         'data-tag-category="fetish"; - Fetish',
