@@ -4,10 +4,10 @@
 // @author       PixelSpark987 - https://is.gd/PS987
 // @icon         https://www.is.gd/TantabusAISVG
 // @namespace    https://is.gd/PS987GH
-// @version      2026-12-19_01
+// @version      2026-12-23_01
 // @homepage     https://github.com/PixelSpark987/Starlight-Tags
-// @downloadURL  https://raw.githubusercontent.com/PixelSpark987/Starlight-Tags/refs/heads/main/Starlight-Tags.js
-// @updateURL    https://raw.githubusercontent.com/PixelSpark987/Starlight-Tags/refs/heads/main/Starlight-Tags.js
+// @downloadURL  https://raw.githubusercontent.com/PixelSpark987/Starlight-Tags/refs/heads/main/Starlight%20Tags.js
+// @updateURL    https://raw.githubusercontent.com/PixelSpark987/Starlight-Tags/refs/heads/main/Starlight%20Tags.js
 // Main Sites
 // @match        *://derpibooru.org/*
 // @match        *://*.derpibooru.org/*
@@ -239,8 +239,13 @@
     }
 
     function findTagControlsBar(tagsauce) {
-        // Locate the native Tags / History button container via #edit-tags or existing pinned class
-        const editBtn = document.getElementById('edit-tags') || document.querySelector('.js-tag-sauce-toggle');
+        // Locate the native Tags / History button container via #edit-tags, tag history links, or existing pinned class
+        const editBtn =
+            document.getElementById('edit-tags') ||
+            document.querySelector('.js-tag-sauce-toggle') ||
+            tagsauce.parentElement?.querySelector('a[href*="/tag_changes"], a[title="Tag history"]') ||
+            document.querySelector('a[href*="/tag_changes"], a[title="Tag history"]');
+
         if (editBtn) {
             const parentBlock = editBtn.closest('.block, .block__header');
             if (parentBlock) {
